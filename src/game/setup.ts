@@ -3,7 +3,6 @@ import {
   AIPersonality,
   GameConfig,
   LLMConfig,
-  LLMProvider,
 } from "../types";
 import { arrowMenu, colors, clearScreen } from "../ui/tui";
 import { padToWidth } from "../ui/renderer";
@@ -42,32 +41,15 @@ export function renderWelcomeBanner(): void {
   process.stdout.write(welcomeBotBar + "\n\n");
 }
 
-async function selectLLMConfig(): Promise<LLMConfig | undefined> {
-  const providerIdx = await arrowMenu(
-    ["Anthropic Claude", "OpenAI GPT"],
-    "Select LLM provider:",
-  );
-  const providers: LLMProvider[] = ["anthropic", "openai"];
-  const provider = providers[providerIdx];
-
-  if (provider === "anthropic") {
-    const apiKey =
-      process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN;
-    if (!apiKey) {
-      process.stdout.write(" ⚠️  ANTHROPIC_API_KEY not set, using rule-based AI\n");
-      return undefined;
-    }
-    const modelName = process.env.ANTHROPIC_MODEL || undefined;
-    return { provider, apiKey, baseUrl: process.env.ANTHROPIC_BASE_URL, modelName };
-  }
-
-  const apiKey = process.env.OPENAI_API_KEY;
+function loadLLMConfig(): LLMConfig | undefined {
+  const apiKey = process.env.OPENAI_API_KEY?.trim();
   if (!apiKey) {
     process.stdout.write(" ⚠️  OPENAI_API_KEY not set, using rule-based AI\n");
     return undefined;
   }
-  const modelName = process.env.OPENAI_MODEL || undefined;
-  return { provider, apiKey, modelName };
+  const baseUrl = process.env.OPENAI_BASE_URL?.trim() || undefined;
+  const modelName = process.env.OPENAI_MODEL?.trim() || undefined;
+  return { apiKey, baseUrl, modelName };
 }
 
 export async function setupGame(config: GameConfig): Promise<Player[]> {
@@ -79,7 +61,7 @@ export async function setupGame(config: GameConfig): Promise<Player[]> {
 
   let llmConfig: LLMConfig | undefined;
   if (useLLM) {
-    llmConfig = await selectLLMConfig();
+    llmConfig = loadLLMConfig();
     if (llmConfig) {
       config.llmConfig = llmConfig;
     }

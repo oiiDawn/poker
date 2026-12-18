@@ -37,7 +37,7 @@
 | Feature | Description |
 |---------|-------------|
 | 🎮 **Full TUI** | Full-screen terminal UI with arrow-key navigation, no scrolling |
-| 🤖 **Dual AI Modes** | Rule-based personalities or LLM-powered (Claude, GPT, local) |
+| 🤖 **Dual AI Modes** | Rule-based personalities or LLM-powered (OpenAI-compatible) |
 | 🃏 **Complete Rules** | Blinds, betting rounds, side pots, showdown — strict poker logic |
 | 👥 **1–4 Opponents** | Play against 1 to 4 AI players |
 | 📊 **Win Probability** | Optional Monte Carlo win% indicator |
@@ -104,9 +104,9 @@ Create a `.env` file (copy from `.env.example`):
 
 | Variable | Description | Required |
 |----------|-------------|----------|
-| `ANTHROPIC_API_KEY` | For Claude AI mode | LLM only |
-| `OPENAI_API_KEY` | For GPT AI mode | LLM only |
-| `LOCAL_MODEL_URL` | URL for local models (e.g. llama.cpp) | Local only |
+| `OPENAI_API_KEY` | API key for OpenAI or compatible endpoint | LLM only |
+| `OPENAI_BASE_URL` | Custom base URL for OpenAI-compatible endpoints | Optional |
+| `OPENAI_MODEL` | Model name (defaults to `gpt-4o-mini`) | Optional |
 
 > **Tip:** If API keys are missing, the game falls back to rule-based AI automatically.
 
@@ -156,7 +156,6 @@ poker/
 | `npm run build` | Compile TypeScript |
 | `npm start` | Run compiled build |
 | `npm run type-check` | Type check only |
-| `npm test` | Run tests |
 
 ---
 

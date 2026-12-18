@@ -1,6 +1,6 @@
-# CLAUDE.md
+# AGENTS.md
 
-This file provides guidance for Claude Code when working with this Texas Hold'em Poker game project.
+This file provides guidance for AI coding agents when working with this Texas Hold'em Poker game project.
 
 ## Overview
 
@@ -10,7 +10,7 @@ A single-player terminal-based Texas Hold'em poker game where the player compete
 - Full-screen TUI with in-place screen refresh (no scrolling)
 - Arrow-key menu navigation with Enter to confirm
 - Rule-based AI with 4 personalities (aggressive, conservative, bluffer, calling_station)
-- Multi-provider LLM AI: Anthropic Claude or OpenAI GPT
+- LLM-powered AI via unified OpenAI-compatible API (`OPENAI_BASE_URL` supported)
 - Rolling event log showing last 6 game actions
 - Complete poker rules: blinds, betting rounds, side pots, showdown
 - **TypeScript with modular architecture**
@@ -49,9 +49,8 @@ poker/
 ### Prerequisites
 - Node.js 16+ (uses CommonJS)
 - Windows Terminal or terminal with ANSI support
-- API keys (optional, for LLM mode):
-  - Anthropic API key for Claude
-  - OpenAI API key for GPT
+- API key (optional, for LLM mode):
+  - OpenAI or OpenAI-compatible API key (`OPENAI_API_KEY`)
 
 ### Installation
 ```bash
@@ -61,15 +60,10 @@ npm install
 ### Configuration
 Create `.env` file:
 ```env
-# Anthropic Configuration
-ANTHROPIC_API_KEY=your_api_key_here
-# ANTHROPIC_AUTH_TOKEN=alternative_auth
-# ANTHROPIC_BASE_URL=custom_endpoint
-ANTHROPIC_MODEL=claude-haiku-4-5-20251001
-
-# OpenAI Configuration
-OPENAI_API_KEY=your_openai_key_here
-OPENAI_MODEL=gpt-4o-mini
+# OpenAI / OpenAI-Compatible Configuration
+OPENAI_API_KEY=your_openai_api_key_here
+# OPENAI_BASE_URL=https://api.openai.com/v1
+# OPENAI_MODEL=gpt-4o-mini
 ```
 
 ### Running
@@ -96,7 +90,7 @@ npm run type-check
 
 **AI Modules** (`src/ai/`):
 - `rule-based.ts` - Personality-based decision making
-- `llm.ts` - Multi-provider LLM integration (Anthropic, OpenAI, local) with fallback
+- `llm.ts` - OpenAI-compatible LLM integration (JSON mode) with rule-based fallback
 
 **UI Layer** (`src/ui/`):
 - `tui.ts` - Terminal primitives (clearScreen, arrowMenu, readLine)
@@ -113,8 +107,8 @@ npm run type-check
 
 All types defined in `src/types.ts`:
 - `Card`, `Player`, `HandEvaluation` - Core data structures
-- `AIMode`, `AIPersonality`, `GameStage`, `Action`, `LLMProvider` - Enums
-- `LLMConfig` - LLM provider configuration (provider, apiKey, baseUrl, modelName)
+- `AIMode`, `AIPersonality`, `GameStage`, `Action` - Enums
+- `LLMConfig` - LLM configuration (apiKey, baseUrl, modelName)
 - `GameConfig` - Configuration object (includes optional llmConfig)
 - `BettingState` - Tracks currentBet, lastRaiseSize, lastRaiserId, acted
 - `ShowdownResult` - handResults Map + outputLines for display
@@ -127,7 +121,7 @@ All types defined in `src/types.ts`:
 - **AI stage**: Rule-based AI receives actual GameStage (preflop/flop/turn/river)
 
 ### Game Flow
-1. **Setup**: Choose AI mode, select LLM provider (if LLM mode), select number of opponents
+1. **Setup**: Choose AI mode (loads `OPENAI_*` env vars if LLM mode), select number of opponents
 2. **Round Loop**: Deal cards → Betting rounds → Showdown
 3. **Betting Round**: Players act in turn, handle raises/folds
 4. **Showdown**: Evaluate hands, distribute pots
@@ -141,12 +135,11 @@ All types defined in `src/types.ts`:
 - Applies personality modifiers (aggression, bluff rate, fold bias)
 
 **LLM-Powered AI** (`llmDecideWithFallback` in `src/ai/llm.ts`):
-- Supports 2 providers: Anthropic Claude, OpenAI GPT
-- Builds structured prompt with game state
-- Routes to provider-specific API based on configuration
-- Model name is configurable via `ANTHROPIC_MODEL` and `OPENAI_MODEL` env vars
-- Parses response format: `ACTION: fold|check|call|raise N|allin`
-- Falls back to rule-based AI on errors
+- Uses the `openai` SDK (`chat.completions.create`) with `response_format: { type: 'json_object' }`, supporting any OpenAI-compatible endpoint via `OPENAI_BASE_URL`
+- Builds structured prompt with game state and requests JSON decision (`reasoning`, `action`, `amount`)
+- Model name defaults to `gpt-4o-mini` and is configurable via `OPENAI_MODEL`
+- Strips optional `<think>` / markdown fences, validates JSON fields, and normalizes actions (`fold`, `check`, `call`, `raise`, `allin`)
+- Falls back to rule-based AI on API or parse errors
 
 ### TUI System
 
