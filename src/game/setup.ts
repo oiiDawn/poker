@@ -6,6 +6,7 @@ import {
 } from "../types";
 import { arrowMenu, colors, clearScreen } from "../ui/tui";
 import { padToWidth } from "../ui/renderer";
+import { configureLLMInteractive } from "./llm-setup";
 
 const AI_NAMES = [
   "Alice",
@@ -41,31 +42,38 @@ export function renderWelcomeBanner(): void {
   process.stdout.write(welcomeBotBar + "\n\n");
 }
 
-function loadLLMConfig(): LLMConfig | undefined {
-  const apiKey = process.env.OPENAI_API_KEY?.trim();
-  if (!apiKey) {
-    process.stdout.write(" ⚠️  OPENAI_API_KEY not set, using rule-based AI\n");
-    return undefined;
-  }
-  const baseUrl = process.env.OPENAI_BASE_URL?.trim() || undefined;
-  const modelName = process.env.OPENAI_MODEL?.trim() || undefined;
-  return { apiKey, baseUrl, modelName };
-}
-
 export async function setupGame(config: GameConfig): Promise<Player[]> {
-  clearScreen();
-  renderWelcomeBanner();
-
-  const modeIdx = await arrowMenu(["Rule-based AI", "LLM AI"], "Select mode:");
-  const useLLM = modeIdx === 1;
-
+  let useLLM = false;
   let llmConfig: LLMConfig | undefined;
-  if (useLLM) {
-    llmConfig = loadLLMConfig();
-    if (llmConfig) {
-      config.llmConfig = llmConfig;
+
+  while (true) {
+    clearScreen();
+    renderWelcomeBanner();
+
+    const modeIdx = await arrowMenu(["Rule-based AI", "LLM AI"], "Select mode:");
+    if (modeIdx === 0) {
+      useLLM = false;
+      llmConfig = undefined;
+      break;
     }
+
+    const outcome = await configureLLMInteractive(renderWelcomeBanner);
+    if (outcome.status === "back") continue;
+
+    if (outcome.status === "fallback_rule") {
+      useLLM = false;
+      llmConfig = undefined;
+      process.stdout.write(" Using rule-based AI.\n\n");
+      break;
+    }
+
+    useLLM = true;
+    llmConfig = outcome.config;
+    break;
   }
+
+  config.aiMode = useLLM ? "llm" : "rule";
+  config.llmConfig = llmConfig;
 
   const numAIIdx = await arrowMenu(
     ["1 opponent", "2 opponents", "3 opponents", "4 opponents"],

@@ -1,5 +1,7 @@
-import 'dotenv/config';
+import { loadEnv } from './env';
 import { PokerGame } from './game';
+
+loadEnv();
 
 async function main(): Promise<void> {
   const game = new PokerGame({

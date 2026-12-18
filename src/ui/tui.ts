@@ -82,13 +82,46 @@ export function arrowMenu(options: string[], title?: string): Promise<number> {
   });
 }
 
-export function readLine(prompt?: string): Promise<string> {
+export interface ReadInputOptions {
+  allowCancel?: boolean;
+}
+
+const IGNORED_KEYS = new Set([
+  'up',
+  'down',
+  'left',
+  'right',
+  'tab',
+  'delete',
+  'home',
+  'end',
+  'pageup',
+  'pagedown',
+  'insert',
+  'f1',
+  'f2',
+  'f3',
+  'f4',
+  'f5',
+  'f6',
+  'f7',
+  'f8',
+  'f9',
+  'f10',
+  'f11',
+  'f12',
+]);
+
+export function readInput(
+  prompt?: string,
+  options?: ReadInputOptions,
+): Promise<string | null> {
   return new Promise((resolve) => {
     if (prompt) process.stdout.write(prompt);
 
     if (!process.stdin.isTTY) {
       const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-      rl.question('', answer => {
+      rl.question('', (answer) => {
         rl.close();
         resolve(answer);
       });
@@ -101,25 +134,45 @@ export function readLine(prompt?: string): Promise<string> {
     process.stdin.setRawMode(true);
 
     function onKeypress(str: string, key: readline.Key): void {
-      if (!key) return;
-
-      if (key.ctrl && key.name === 'c') {
+      if (key?.ctrl && key.name === 'c') {
         cleanup();
         process.exit(0);
       }
 
-      if (key.name === 'return') {
+      if (options?.allowCancel && key?.name === 'escape') {
+        cleanup();
+        process.stdout.write('\n');
+        resolve(null);
+        return;
+      }
+
+      if (key?.name === 'return' || key?.name === 'enter') {
         cleanup();
         process.stdout.write('\n');
         resolve(input);
-      } else if (key.name === 'backspace') {
+        return;
+      }
+
+      if (key?.name === 'backspace') {
         if (input.length > 0) {
           input = input.slice(0, -1);
           process.stdout.write('\b \b');
         }
-      } else if (str && str.length === 1 && str >= ' ' && str <= '~') {
-        input += str;
-        process.stdout.write(str);
+        return;
+      }
+
+      if (key?.ctrl || key?.meta) return;
+      if (key?.name && IGNORED_KEYS.has(key.name)) return;
+      if (key?.sequence && key.sequence.startsWith('\x1b') && str === key.sequence) {
+        return;
+      }
+
+      if (str) {
+        const printable = str.replace(/[^\x20-\x7E]/g, '');
+        if (printable.length > 0) {
+          input += printable;
+          process.stdout.write(printable);
+        }
       }
     }
 
@@ -130,4 +183,9 @@ export function readLine(prompt?: string): Promise<string> {
 
     process.stdin.on('keypress', onKeypress);
   });
+}
+
+export async function readLine(prompt?: string): Promise<string> {
+  const result = await readInput(prompt);
+  return result ?? '';
 }

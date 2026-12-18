@@ -5,8 +5,8 @@ import { cardsStr } from '../ui/renderer';
 
 const API_TIMEOUT = 10000;
 const API_MAX_RETRIES = 2;
-const DEFAULT_OPENAI_MODEL = 'gpt-4o-mini';
-const MAX_COMPLETION_TOKENS = 512;
+export const DEFAULT_OPENAI_MODEL = 'gpt-6-luna';
+const MAX_COMPLETION_TOKENS = 1024;
 
 let _cachedClient: { key: string; client: OpenAI } | null = null;
 
@@ -172,7 +172,7 @@ async function callOpenAIAPI(config: LLMConfig, prompt: string): Promise<string>
   const client = getOpenAIClient(config);
   const response = await client.chat.completions.create({
     model: config.modelName || DEFAULT_OPENAI_MODEL,
-    max_tokens: MAX_COMPLETION_TOKENS,
+    max_completion_tokens: MAX_COMPLETION_TOKENS,
     response_format: { type: 'json_object' },
     messages: [
       { role: 'system', content: LLM_SYSTEM_PROMPT },
@@ -180,6 +180,50 @@ async function callOpenAIAPI(config: LLMConfig, prompt: string): Promise<string>
     ],
   });
   return response.choices[0]?.message?.content?.trim() || '';
+}
+
+export interface LLMConnectionTestResult {
+  ok: boolean;
+  error?: string;
+}
+
+function formatConnectionError(err: unknown): string {
+  if (err instanceof OpenAI.APIError) {
+    if (err.status === 401) return 'Authentication failed (401): Invalid API key';
+    if (err.status === 403) return 'Access denied (403): Check API key permissions';
+    if (err.status === 404) return 'Not found (404): Check Base URL or model name';
+    if (err.status === 429) return 'Rate limit or quota exceeded (429)';
+    return `API error (${err.status ?? 'unknown'}): ${err.message}`;
+  }
+  return err instanceof Error ? err.message : String(err);
+}
+
+/** Perform a lightweight connectivity test against the configured LLM endpoint. */
+export async function testLLMConnection(config: LLMConfig): Promise<LLMConnectionTestResult> {
+  const client = new OpenAI({
+    apiKey: config.apiKey,
+    baseURL: config.baseUrl,
+    timeout: API_TIMEOUT,
+    maxRetries: 0,
+  });
+
+  try {
+    const response = await client.chat.completions.create({
+      model: config.modelName || DEFAULT_OPENAI_MODEL,
+      max_completion_tokens: 128,
+      response_format: { type: 'json_object' },
+      messages: [
+        { role: 'system', content: 'Respond with ONLY valid JSON: {"ok": true}' },
+        { role: 'user', content: 'ping' },
+      ],
+    });
+    if (!response.choices || response.choices.length === 0) {
+      return { ok: false, error: 'Model returned no choices' };
+    }
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: formatConnectionError(err) };
+  }
 }
 
 function resolveEffectiveConfig(config?: LLMConfig): LLMConfig {

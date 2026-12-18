@@ -22,7 +22,8 @@ poker/
 ├── src/
 │   ├── types.ts              # Core type definitions
 │   ├── game/
-│   │   ├── setup.ts          # Player init, welcome UI, LLM config
+│   │   ├── setup.ts          # Player init, welcome UI, mode selection
+│   │   ├── llm-setup.ts      # Guided TUI LLM setup wizard & .env persistence
 │   │   ├── betting.ts        # Betting round, handleAction, playerAction
 │   │   └── showdown.ts       # Hand evaluation, pot distribution
 │   ├── core/
@@ -63,7 +64,7 @@ Create `.env` file:
 # OpenAI / OpenAI-Compatible Configuration
 OPENAI_API_KEY=your_openai_api_key_here
 # OPENAI_BASE_URL=https://api.openai.com/v1
-# OPENAI_MODEL=gpt-4o-mini
+# OPENAI_MODEL=gpt-6-luna
 ```
 
 ### Running
@@ -98,7 +99,8 @@ npm run type-check
 
 **Game Orchestration** (`src/game.ts` + `src/game/`):
 - `PokerGame` class coordinates all modules
-- `game/setup.ts` - Player initialization, LLM config selection
+- `game/setup.ts` - Player initialization, mode selection
+- `game/llm-setup.ts` - Guided TUI LLM configuration wizard, connection test, and `.env` persistence
 - `game/betting.ts` - Betting rounds with lastRaiseSize tracking, heads-up support
 - `game/showdown.ts` - Hand evaluation, pot distribution, awardPotToWinner
 - No business logic in orchestrator - delegates to game/core/ai modules
@@ -121,7 +123,7 @@ All types defined in `src/types.ts`:
 - **AI stage**: Rule-based AI receives actual GameStage (preflop/flop/turn/river)
 
 ### Game Flow
-1. **Setup**: Choose AI mode (loads `OPENAI_*` env vars if LLM mode), select number of opponents
+1. **Setup**: Choose AI mode (if LLM mode, either reuse/reconfigure existing `OPENAI_*` config or run the guided provider wizard with connectivity test and `.env` save), select number of opponents
 2. **Round Loop**: Deal cards → Betting rounds → Showdown
 3. **Betting Round**: Players act in turn, handle raises/folds
 4. **Showdown**: Evaluate hands, distribute pots
@@ -137,7 +139,7 @@ All types defined in `src/types.ts`:
 **LLM-Powered AI** (`llmDecideWithFallback` in `src/ai/llm.ts`):
 - Uses the `openai` SDK (`chat.completions.create`) with `response_format: { type: 'json_object' }`, supporting any OpenAI-compatible endpoint via `OPENAI_BASE_URL`
 - Builds structured prompt with game state and requests JSON decision (`reasoning`, `action`, `amount`)
-- Model name defaults to `gpt-4o-mini` and is configurable via `OPENAI_MODEL`
+- Model name defaults to `gpt-6-luna` and is configurable via `OPENAI_MODEL`
 - Strips optional `<think>` / markdown fences, validates JSON fields, and normalizes actions (`fold`, `check`, `call`, `raise`, `allin`)
 - Falls back to rule-based AI on API or parse errors
 

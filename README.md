@@ -96,6 +96,16 @@ npm run build
 npm start
 ```
 
+### Standalone Executable
+
+Requires Node.js v25.5+ (`--build-sea`):
+
+```bash
+npm run package
+```
+
+This outputs a standalone executable to `release/poker.exe` (Windows) or `release/poker` (macOS/Linux). When running the executable, `.env` is read from and saved next to the executable file.
+
 ---
 
 ## ⚙️ Configuration
@@ -156,6 +166,7 @@ poker/
 | `npm run build` | Compile TypeScript |
 | `npm start` | Run compiled build |
 | `npm run type-check` | Type check only |
+| `npm run package` | Build standalone executable (`release/poker.exe` / `release/poker`) |
 
 ---
 
